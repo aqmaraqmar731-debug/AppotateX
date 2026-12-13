@@ -18,13 +18,14 @@ import androidx.core.app.NotificationCompat
 class RotationService : Service() {
 
     private var apps: List<AppInfo> = emptyList()
+    
+    // Variabel untuk melacak posisi aplikasi dan putaran
     private var currentIndex = 0
+    private var currentCycle = 1 
 
     private lateinit var windowManager: WindowManager
     private var floatingView: View? = null
     private lateinit var params: WindowManager.LayoutParams
-    
-    // Variabel baru untuk menampung TextView nama aplikasi
     private var tvNextApp: TextView? = null
 
     override fun onCreate() {
@@ -40,6 +41,10 @@ class RotationService : Service() {
             return START_NOT_STICKY
         }
 
+        // Reset index dan putaran setiap kali service dijalankan
+        currentIndex = 0
+        currentCycle = 1
+
         startForeground(1, createNotification())
         showFloatingMenu()
 
@@ -50,10 +55,9 @@ class RotationService : Service() {
         if (floatingView != null) return
 
         floatingView = LayoutInflater.from(this).inflate(R.layout.floating_menu, null)
-
-        // Inisialisasi TextView
         tvNextApp = floatingView?.findViewById(R.id.tvNextApp)
-        updateNextAppText() // Tampilkan nama aplikasi pertama
+        
+        updateNextAppText() 
 
         val type = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
@@ -73,7 +77,6 @@ class RotationService : Service() {
             y = 300
         }
 
-        // Logika Geser Tombol (tetap sama)
         floatingView?.findViewById<View>(R.id.root_layout)?.setOnTouchListener(object : View.OnTouchListener {
             private var initialX = 0
             private var initialY = 0
@@ -100,12 +103,10 @@ class RotationService : Service() {
             }
         })
 
-        // Tombol NEXT ditekan
         floatingView?.findViewById<Button>(R.id.btnNext)?.setOnClickListener {
             triggerNextApp()
         }
 
-        // Tombol CLOSE ditekan
         floatingView?.findViewById<Button>(R.id.btnClose)?.setOnClickListener {
             stopSelf()
         }
@@ -113,23 +114,30 @@ class RotationService : Service() {
         windowManager.addView(floatingView, params)
     }
 
-    // Fungsi Baru: Memperbarui Teks Nama Aplikasi
     private fun updateNextAppText() {
         if (apps.isEmpty()) return
-        val nextApp = apps[currentIndex % apps.size]
-        // Format: [Nomor]/[Total]: [Nama Aplikasi]
-        tvNextApp?.text = "${currentIndex + 1}/${apps.size}: ${nextApp.label}"
+        val nextApp = apps[currentIndex]
+        // Format: Putaran [X] | [Y]/[Total]: [Nama App]
+        tvNextApp?.text = "Putaran $currentCycle | ${currentIndex + 1}/${apps.size}: ${nextApp.label}"
     }
 
     private fun triggerNextApp() {
         if (apps.isEmpty()) return
         
-        val nextApp = apps[currentIndex % apps.size]
-        currentIndex++
-        
+        // 1. Buka aplikasi yang sedang aktif
+        val nextApp = apps[currentIndex]
         openApp(nextApp)
         
-        // Setelah aplikasi dibuka, perbarui teks untuk nama aplikasi selanjutnya
+        // 2. Majukan index ke aplikasi berikutnya
+        currentIndex++
+        
+        // 3. Jika index sudah melebihi jumlah aplikasi, reset ke 0 dan tambah putaran
+        if (currentIndex >= apps.size) {
+            currentIndex = 0
+            currentCycle++
+        }
+        
+        // 4. Perbarui teks di layar
         updateNextAppText() 
     }
 
