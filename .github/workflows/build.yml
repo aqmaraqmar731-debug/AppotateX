@@ -7,7 +7,6 @@ on:
 
 jobs:
   build:
-    # 1. Kunci OS ke versi 22.04 agar stabil
     runs-on: ubuntu-22.04
     timeout-minutes: 30
     
@@ -21,14 +20,16 @@ jobs:
         java-version: '17'
         distribution: 'temurin'
 
-    - name: Setup Gradle
+    # KUNCI UTAMA: Paksa pakai Gradle 8.5
+    - name: Setup Gradle 8.5
       uses: gradle/actions/setup-gradle@v3
+      with:
+        gradle-version: '8.5'
 
-    # 2. HAPUS baris setup-android@v3 karena SDK sudah otomatis ada di server
-    # Kita hanya perlu menyetujui lisensi agar Gradle tidak error saat build
     - name: Accept Android SDK Licenses
       run: yes | sdkmanager --licenses || true
 
+    # Jalankan build menggunakan 'gradle' (bukan './gradlew')
     - name: Build Debug APK
       run: gradle assembleDebug
 
