@@ -11,6 +11,7 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
 import android.widget.Button
+import android.widget.TextView
 import android.widget.Toast
 import androidx.core.app.NotificationCompat
 
@@ -22,6 +23,9 @@ class RotationService : Service() {
     private lateinit var windowManager: WindowManager
     private var floatingView: View? = null
     private lateinit var params: WindowManager.LayoutParams
+    
+    // Variabel baru untuk menampung TextView nama aplikasi
+    private var tvNextApp: TextView? = null
 
     override fun onCreate() {
         super.onCreate()
@@ -47,7 +51,10 @@ class RotationService : Service() {
 
         floatingView = LayoutInflater.from(this).inflate(R.layout.floating_menu, null)
 
-        // Tipe window: muncul di atas aplikasi lain
+        // Inisialisasi TextView
+        tvNextApp = floatingView?.findViewById(R.id.tvNextApp)
+        updateNextAppText() // Tampilkan nama aplikasi pertama
+
         val type = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
         } else {
@@ -66,7 +73,7 @@ class RotationService : Service() {
             y = 300
         }
 
-        // Logika Geser Tombol
+        // Logika Geser Tombol (tetap sama)
         floatingView?.findViewById<View>(R.id.root_layout)?.setOnTouchListener(object : View.OnTouchListener {
             private var initialX = 0
             private var initialY = 0
@@ -95,10 +102,7 @@ class RotationService : Service() {
 
         // Tombol NEXT ditekan
         floatingView?.findViewById<Button>(R.id.btnNext)?.setOnClickListener {
-            if (apps.isEmpty()) return@setOnClickListener
-            val nextApp = apps[currentIndex % apps.size]
-            currentIndex++
-            openApp(nextApp)
+            triggerNextApp()
         }
 
         // Tombol CLOSE ditekan
@@ -109,13 +113,32 @@ class RotationService : Service() {
         windowManager.addView(floatingView, params)
     }
 
+    // Fungsi Baru: Memperbarui Teks Nama Aplikasi
+    private fun updateNextAppText() {
+        if (apps.isEmpty()) return
+        val nextApp = apps[currentIndex % apps.size]
+        // Format: [Nomor]/[Total]: [Nama Aplikasi]
+        tvNextApp?.text = "${currentIndex + 1}/${apps.size}: ${nextApp.label}"
+    }
+
+    private fun triggerNextApp() {
+        if (apps.isEmpty()) return
+        
+        val nextApp = apps[currentIndex % apps.size]
+        currentIndex++
+        
+        openApp(nextApp)
+        
+        // Setelah aplikasi dibuka, perbarui teks untuk nama aplikasi selanjutnya
+        updateNextAppText() 
+    }
+
     private fun openApp(app: AppInfo) {
         val launchIntent = packageManager.getLaunchIntentForPackage(app.packageName)
         if (launchIntent != null) {
             launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             try {
                 startActivity(launchIntent)
-                Toast.makeText(this, "Buka: ${app.label}", Toast.LENGTH_SHORT).show()
             } catch (e: Exception) {
                 Toast.makeText(this, "Gagal buka aplikasi", Toast.LENGTH_SHORT).show()
             }
